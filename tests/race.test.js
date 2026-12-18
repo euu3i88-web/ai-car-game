@@ -1,0 +1,11 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {Race,tracks}=require('../app/src/main/assets/race');
+const dt=1/120;
+const run=(r,s,k={})=>{for(let i=0;i<s*120;i++)r.step(dt,k);};
+test('countdown, acceleration, brake and reverse',()=>{const r=new Race(0,4,0,0,0);run(r,2,{a:true});assert.equal(r.p.s,0);run(r,4,{a:true});assert.ok(r.p.v>0);run(r,8,{b:true});assert.ok(r.p.v<0);});
+test('boost increases acceleration and consumes/recharges meter',()=>{const a=new Race(0,4,0,0,0),b=new Race(0,4,0,0,0);run(a,4,{a:true,n:true});run(b,4,{a:true});assert.ok(a.p.v>b.p.v);assert.ok(a.p.n<1);run(a,10);assert.equal(a.p.n,1);});
+test('barriers contain player and apply collision slowdown',()=>{const r=new Race(0,4,0,0,0);r.time=3;r.p.x=9;r.p.v=40;r.p.side=10;run(r,.05,{r:true,a:true});assert.ok(r.p.x<=9&&r.p.v<35&&r.hit>0);});
+test('opponent overtakes a slower vehicle when a lane is clear',()=>{const r=new Race(0,3,3,0,0);r.time=3;const a=r.ai[0];a.x=a.lane=0;a.s=0;a.v=30;r.p.s=10;run(r,2);assert.notEqual(a.lane,0);assert.ok(a.s>r.p.s);});
+test('car contact slows the player',()=>{const r=new Race(0,3,0,0,0);r.time=3;r.p.v=30;r.ai[0].x=r.ai[0].lane=0;r.ai[0].s=1;r.step(dt,{});assert.ok(r.hit>0&&r.p.v<25);});
+test('expert opponent outpaces easy over the same circuit',()=>{const a=new Race(0,0,0,0,0),b=new Race(0,0,3,0,0);run(a,20);run(b,20);assert.ok(b.ai[0].s>a.ai[0].s);});
+test('all circuits and modes run, count laps and finish as specified',()=>{for(let t=0;t<tracks.length;t++)for(let m=0;m<5;m++){const r=new Race(t,m,1,2,3);for(let i=0;i<120*220&&!r.done;i++){r.step(dt,{a:true,l:r.p.x>.45,r:r.p.x<-.45});}assert.equal(r.done,m!==4,`${t}/${m}`);assert.ok(r.laps>0&&r.best>0);assert.equal(r.ai.length,[5,5,0,1,0][m]);if(m!==4){assert.equal(r.laps,r.goal);const time=r.time;r.step(dt,{a:true});assert.equal(r.time,time);}}});

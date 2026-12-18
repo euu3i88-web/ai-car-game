@@ -1,0 +1,37 @@
+workflows:
+  apex-debug:
+    name: Apex Rivals - debug APK
+    instance_type: mac_mini_m2
+    environment:
+      java: 17
+    scripts:
+      - name: Install pinned build tools
+        script: bash ci/setup.sh
+      - name: Run checks and build debug APK
+        script: |
+          node --check app/src/main/assets/game.js
+          node --test tests/race.test.js
+          "$HOME/apex-tools/gradle-8.11.1/bin/gradle" --no-daemon :app:lintDebug :app:assembleDebug
+    artifacts:
+      - app/build/outputs/apk/debug/*.apk
+      - app/build/reports/lint-results-debug.html
+  apex-release:
+    name: Apex Rivals - signed release APK
+    instance_type: mac_mini_m2
+    environment:
+      java: 17
+      android_signing:
+        - apex_release
+    scripts:
+      - name: Install pinned build tools
+        script: bash ci/setup.sh
+      - name: Build and verify signed APK
+        script: |
+          set -eu
+          : "${CM_KEYSTORE_PATH:?Configure apex_release signing}"
+          node --test tests/race.test.js
+          "$HOME/apex-tools/gradle-8.11.1/bin/gradle" --no-daemon :app:lintRelease :app:assembleRelease
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK missing}}"
+          "$SDK/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+    artifacts:
+      - app/build/outputs/apk/release/app-release.apk
